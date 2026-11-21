@@ -420,7 +420,7 @@ export function GalleryClient({
           tabIndex={-1}
           onClick={closeLightbox}
           onKeyDown={handleOverlayKeyDown}
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-deep-forest/95 p-4 outline-none backdrop-blur-xl md:p-12"
+          className="lightbox-enter fixed inset-0 z-[60] flex items-center justify-center bg-deep-forest/95 p-4 outline-none backdrop-blur-xl md:p-12"
         >
           <button
             type="button"
@@ -478,7 +478,7 @@ export function GalleryClient({
               </button>
             ) : null}
 
-            <div className="flex min-w-0 max-w-5xl flex-1 items-center justify-center">
+            <div className="lightbox-media-enter flex min-w-0 max-w-5xl flex-1 items-center justify-center">
               <LightboxMedia item={activeItem} />
             </div>
 

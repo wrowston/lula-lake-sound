@@ -820,6 +820,146 @@ html.light {
 }
 
 /* ————————————————————————————————
+ * UI transitions (fast, interruptible)
+ *
+ * Interface motion — not page reveals — so durations stay well under the
+ * reveal tokens. CSS transitions (not keyframes) so rapid toggles retarget
+ * smoothly mid-flight.
+ * ———————————————————————————————— */
+
+/* Button press feedback. Layered so a `transition-*` utility passed via
+ * `className` still wins. Tailwind v4 `scale-*` drives the `scale` property. */
+@layer components {
+  .button-press {
+    transition:
+      color 500ms var(--ease-editorial),
+      background-color 500ms var(--ease-editorial),
+      border-color 500ms var(--ease-editorial),
+      scale 140ms var(--ease-editorial);
+  }
+}
+
+/* Mobile menu overlay — always mounted, toggled via `[data-open]`.
+ * `visibility` flips after the exit finishes so the fade is visible. */
+.mobile-menu {
+  visibility: hidden;
+  pointer-events: none;
+  transition: visibility 0s linear 180ms;
+}
+
+.mobile-menu[data-open] {
+  visibility: visible;
+  pointer-events: auto;
+  transition-delay: 0s;
+}
+
+.mobile-menu__backdrop {
+  opacity: 0;
+  transition: opacity 180ms ease-in;
+}
+
+.mobile-menu__panel {
+  opacity: 0;
+  transform: translateY(-8px);
+  transition:
+    opacity 180ms ease-in,
+    transform 180ms ease-in;
+}
+
+.mobile-menu[data-open] .mobile-menu__backdrop {
+  opacity: 1;
+  transition: opacity 200ms var(--ease-editorial);
+}
+
+.mobile-menu[data-open] .mobile-menu__panel {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 260ms var(--ease-editorial),
+    transform 260ms var(--ease-editorial);
+}
+
+/* Gallery lightbox — entry only. Exit stays instant so the scroll-lock
+ * restore in `gallery-client.tsx` runs on unmount without a delay. The media
+ * wrapper persists across prev/next, so paging is never animated. */
+.lightbox-enter {
+  opacity: 1;
+  transition: opacity 220ms var(--ease-editorial);
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+.lightbox-media-enter {
+  opacity: 1;
+  transform: scale(1);
+  transition:
+    opacity 260ms var(--ease-editorial),
+    transform 260ms var(--ease-editorial);
+
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+/* Recordings — scrubber row expands under the active track. */
+.track-scrubber {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 240ms var(--ease-editorial),
+    opacity 200ms var(--ease-editorial);
+}
+
+.track-scrubber[data-open] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.track-scrubber__inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Contact form — one-time "Message sent" confirmation. */
+.success-enter {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 400ms var(--ease-editorial),
+    transform 400ms var(--ease-editorial);
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile-menu__panel,
+  .mobile-menu[data-open] .mobile-menu__panel,
+  .lightbox-media-enter,
+  .success-enter {
+    transform: none;
+    transition: opacity 150ms ease-out;
+  }
+
+  .lightbox-media-enter,
+  .success-enter {
+    @starting-style {
+      transform: none;
+    }
+  }
+
+  .track-scrubber {
+    transition: opacity 150ms ease-out;
+  }
+}
+
+/* ————————————————————————————————
  * Atmospheric textures
  *
  * Low-opacity, earthy gradients layered under section content. Nothing in

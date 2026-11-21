@@ -16,8 +16,8 @@ const buttonVariants = cva(
   [
     "group/button inline-flex shrink-0 items-center justify-center",
     "rounded-none border bg-clip-padding text-xs font-semibold uppercase",
-    "tracking-[0.22em] whitespace-nowrap transition-colors duration-500",
-    "outline-none select-none ease-[cubic-bezier(0.16,1,0.3,1)]",
+    "tracking-[0.22em] whitespace-nowrap button-press",
+    "outline-none select-none active:scale-[0.97] motion-reduce:active:scale-100",
     "focus-visible:ring-2 focus-visible:ring-offset-0",
     "focus-visible:ring-[color-mix(in_oklab,var(--color-gold)_70%,transparent)]",
     "disabled:pointer-events-none disabled:opacity-50",

@@ -471,7 +471,13 @@ function TrackRow({
         {/* In-playback duration UX — elapsed / total + progress bar, shown
             only for the active row so the required duration context is
             obvious during playback. */}
-        {isActive ? (
+        <div
+          className="track-scrubber"
+          data-open={isActive ? "" : undefined}
+          inert={!isActive}
+          aria-hidden={!isActive}
+        >
+          <div className="track-scrubber__inner">
           <div className="px-4 pb-4 md:px-6 md:pb-5">
             <div className="flex items-center gap-4">
               <span className="body-text-small tabular-nums text-ivory/75 text-xs min-w-[3.25rem]">
@@ -540,7 +546,8 @@ function TrackRow({
               </span>
             </div>
           </div>
-        ) : null}
+          </div>
+        </div>
       </div>
     </li>
   );

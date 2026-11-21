@@ -132,7 +132,10 @@ export function ContactInquiryForm() {
         className="relative space-y-10"
       >
         {showSuccess ? (
-          <Alert className="border-sand/20 bg-sand/5 text-left" role="status">
+          <Alert
+            className="success-enter border-sand/20 bg-sand/5 text-left"
+            role="status"
+          >
             <AlertTitle className="text-sand">Message sent</AlertTitle>
             <AlertDescription className="text-ivory/80">
               Thank you! Your inquiry has been sent. We&apos;ll get back to you

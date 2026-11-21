@@ -274,15 +274,21 @@ export function Header({
       </header>
 
       {/* Mobile menu — full-bleed editorial overlay, no glassmorphism. */}
-      {isMobileMenuOpen && (
-        <div className="fixed inset-0 z-40 lg:hidden">
+      {/* Always mounted so open/close can transition; `inert` keeps the
+       * closed menu out of the tab order and accessibility tree. */}
+      <div
+        className="mobile-menu fixed inset-0 z-40 lg:hidden"
+        data-open={isMobileMenuOpen ? "" : undefined}
+        inert={!isMobileMenuOpen}
+        aria-hidden={!isMobileMenuOpen}
+      >
           <div
-            className="absolute inset-0 bg-washed-black/95"
+            className="mobile-menu__backdrop absolute inset-0 bg-washed-black/95"
             onClick={() => setIsMobileMenuOpen(false)}
           />
           <div
             className={cn(
-              "absolute inset-x-0 top-[68px] border-t border-sand/12 bg-washed-black",
+              "mobile-menu__panel absolute inset-x-0 top-[68px] border-t border-sand/12 bg-washed-black",
               "px-6 pb-10 pt-10",
             )}
           >
@@ -311,8 +317,7 @@ export function Header({
               )}
             </nav>
           </div>
-        </div>
-      )}
+      </div>
     </>
   );
 }
