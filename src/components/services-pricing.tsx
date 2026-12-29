@@ -75,7 +75,7 @@ function ParallaxLayer() {
   return (
     <>
       <div className="absolute inset-0 bg-texture-ink-wash opacity-55" />
-      <div className="parallax-soft absolute inset-0 bg-texture-stone opacity-20" />
+      <div className="absolute inset-0 bg-texture-stone opacity-20" />
     </>
   );
 }

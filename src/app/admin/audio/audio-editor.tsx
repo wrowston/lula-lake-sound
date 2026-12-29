@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { triggerPublicCmsRevalidate } from "@/lib/revalidate-public-cms";
 import {
   Authenticated,
   AuthLoading,
@@ -1279,6 +1280,7 @@ function AudioEditorForm() {
       setBusy(null);
       if (ffOutcome !== undefined) {
         clearFFLocal();
+        triggerPublicCmsRevalidate();
         toast.success("Changes published.");
       }
       return;
@@ -1286,6 +1288,7 @@ function AudioEditorForm() {
 
     setBusy(null);
     if (publishAudio) {
+      triggerPublicCmsRevalidate();
       toast.success("Changes published.");
     }
   }, [

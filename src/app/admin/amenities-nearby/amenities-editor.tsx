@@ -1,5 +1,6 @@
 "use client";
 
+import { triggerPublicCmsRevalidate } from "@/lib/revalidate-public-cms";
 import {
   Authenticated,
   Unauthenticated,
@@ -259,6 +260,7 @@ function AmenitiesForm() {
       setBusy(null);
       if (outcome !== undefined) {
         setLocalSnapshot(null);
+        triggerPublicCmsRevalidate();
         toast.success("Amenities published.");
       }
     })();

@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/accordion";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { PUBLIC_CONVEX_QUERY_FAILED } from "@/lib/use-public-convex-query";
+import { PUBLIC_CONVEX_QUERY_FAILED } from "@/lib/public-convex-status";
 
 export type FaqQuestionProps = {
   stableId: string;
@@ -56,7 +56,7 @@ export function FAQ({ categories }: FaqProps) {
        * Drifts via `.parallax-soft` for a slow editorial breath. */}
       <div
         aria-hidden
-        className="parallax-soft absolute inset-0 bg-chladni-3 !opacity-[0.07]"
+        className="absolute inset-0 bg-chladni-3 !opacity-[0.07]"
       />
 
       <div className="relative z-10 mx-auto max-w-3xl">
@@ -67,6 +67,7 @@ export function FAQ({ categories }: FaqProps) {
               alt=""
               width={200}
               height={200}
+              sizes="72px"
               aria-hidden
               className="mb-10 h-12 w-auto opacity-80 md:h-14"
             />

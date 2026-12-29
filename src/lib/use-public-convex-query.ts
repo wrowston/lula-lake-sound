@@ -14,16 +14,14 @@ import {
 import { usePathname } from "next/navigation";
 
 import { computePreviewTag } from "@/lib/sentry";
+import {
+  PUBLIC_CONVEX_QUERY_FAILED,
+  type PublicConvexQueryResult,
+} from "@/lib/public-convex-status";
+
+export { PUBLIC_CONVEX_QUERY_FAILED, type PublicConvexQueryResult };
 
 const QUERY_KEY = "q" as const;
-
-/** Subscription or transport failure; distinct from a Convex handler returning `null`. */
-export const PUBLIC_CONVEX_QUERY_FAILED = Symbol("PublicConvexQueryFailed");
-
-export type PublicConvexQueryResult<T> =
-  | T
-  | undefined
-  | typeof PUBLIC_CONVEX_QUERY_FAILED;
 
 /**
  * Subscribes to a public Convex query without throwing on transport or query

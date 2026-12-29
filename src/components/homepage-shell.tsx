@@ -1,11 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { api } from "../../convex/_generated/api";
-import {
-  PUBLIC_CONVEX_QUERY_FAILED,
-  usePublicConvexQuery,
-} from "@/lib/use-public-convex-query";
+import { PUBLIC_CONVEX_QUERY_FAILED } from "@/lib/public-convex-status";
 import { AmenitiesNearby } from "@/components/amenities-nearby";
 import { ArtistInquiries } from "@/components/artist-inquiries";
 import { MarketingPricingSection } from "@/components/dynamic-pricing";
@@ -92,20 +88,10 @@ export function HomepageShell({
   const homeSectionBase = isPreview ? "/preview" : "/";
   const recordingsNavHref = isPreview ? "/preview/recordings" : "/recordings";
 
-  const liveMarketing = usePublicConvexQuery(
-    api.public.getPublishedMarketingFeatureFlags,
-    {},
-    {
-      section: "home_marketing_flags",
-      skip: marketingFromPropsResolved !== undefined,
-    },
-  );
-  const marketing =
-    marketingFromPropsResolved === undefined
-      ? liveMarketing
-      : marketingFromPropsResolved;
   const marketingForUi =
-    marketing === PUBLIC_CONVEX_QUERY_FAILED ? undefined : marketing;
+    marketingFromPropsResolved === undefined
+      ? undefined
+      : marketingFromPropsResolved;
 
   // Nav-link visibility intentionally defaults to OFF while the marketing
   // flags are still loading. Otherwise a fresh page load briefly renders the

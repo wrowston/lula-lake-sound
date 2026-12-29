@@ -77,10 +77,11 @@ function applyMotionRevealGroupStagger(root: ParentNode) {
       if (!(el instanceof HTMLElement)) return;
       if (!el.dataset.revealStaggerUserDelayCaptured) {
         el.dataset.revealStaggerUserDelayCaptured = "1";
-        el.dataset.revealStaggerUserDelay = el.style.animationDelay || "";
+        el.dataset.revealStaggerUserDelay =
+          el.style.transitionDelay || el.style.animationDelay || "";
       }
       const userDelay = parseRevealSeconds(el.dataset.revealStaggerUserDelay);
-      el.style.animationDelay = `${baseDelay + index * stagger + userDelay}s`;
+      el.style.transitionDelay = `${baseDelay + index * stagger + userDelay}s`;
     });
   }
 }

@@ -21,6 +21,7 @@ export function SiteFooter() {
               alt="Lula Lake Sound"
               width={1024}
               height={135}
+              sizes="320px"
               className="h-10 w-auto max-w-[min(100%,320px)] object-contain object-left opacity-90"
             />
           </div>
@@ -53,6 +54,7 @@ export function SiteFooter() {
               alt=""
               width={200}
               height={200}
+              sizes="48px"
               aria-hidden
               className="h-8 w-auto opacity-75"
             />

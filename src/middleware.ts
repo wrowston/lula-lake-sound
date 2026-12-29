@@ -1,7 +1,7 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 
-const isAdminRoute = createRouteMatcher(["/admin(.*)"]);
+const isAdminRoute = createRouteMatcher(["/admin(.*)", "/api/admin(.*)"]);
 const isPreviewRoute = createRouteMatcher(["/preview(.*)"]);
 
 export default clerkMiddleware(async (auth, req) => {
@@ -22,6 +22,7 @@ export default clerkMiddleware(async (auth, req) => {
 export const config = {
   matcher: [
     "/admin/:path*",
+    "/api/admin/:path*",
     "/preview/:path*",
     "/sign-in/:path*",
     "/sign-up/:path*",

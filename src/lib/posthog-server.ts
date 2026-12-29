@@ -49,66 +49,8 @@ export type PostHogAnalyticsState =
 
 const POSTHOG_QUERY_CACHE_SECONDS = 300;
 const DEFAULT_POSTHOG_HOST = "https://us.posthog.com";
-const PATH_TRAFFIC_LOOKBACK_DAYS = 30;
+const LOOKBACK_DAYS = 30;
 const PATH_TRAFFIC_TOP_N = 15;
-
-const ADMIN_ANALYTICS_QUERIES = [
-  {
-    label: "Site pageviews",
-    description: "Last 7 days",
-    query: pageviewCountQuery({ days: 7 }),
-  },
-  {
-    label: "Site pageviews",
-    description: "Last 30 days",
-    query: pageviewCountQuery({ days: 30 }),
-  },
-  {
-    label: "Home pageviews",
-    description: "Last 7 days",
-    query: pageviewCountQuery({ days: 7, path: "/" }),
-  },
-  {
-    label: "Pricing — Book session clicks",
-    description: "Last 7 days",
-    query: eventCountQuery({
-      eventName: POSTHOG_EVENTS.PRICING_BOOK_SESSION_CLICK,
-      days: 7,
-    }),
-  },
-  {
-    label: "Pricing — Book session clicks",
-    description: "Last 30 days",
-    query: eventCountQuery({
-      eventName: POSTHOG_EVENTS.PRICING_BOOK_SESSION_CLICK,
-      days: 30,
-    }),
-  },
-] as const;
-
-const ADMIN_ANALYTICS_SERIES_QUERIES = [
-  {
-    label: "Site pageviews",
-    description: "Last 30 days",
-    days: 30,
-    query: pageviewSeriesQuery({ days: 30 }),
-  },
-  {
-    label: "Home pageviews",
-    description: "Last 30 days",
-    days: 30,
-    query: pageviewSeriesQuery({ days: 30, path: "/" }),
-  },
-  {
-    label: "Pricing — Book session clicks",
-    description: "Last 30 days",
-    days: 30,
-    query: eventSeriesQuery({
-      eventName: POSTHOG_EVENTS.PRICING_BOOK_SESSION_CLICK,
-      days: 30,
-    }),
-  },
-] as const;
 
 export function getPostHogClient(): PostHog {
   if (!posthogClient) {
@@ -150,62 +92,27 @@ function hogqlString(value: string): string {
   return `'${value.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
 }
 
-function pageviewCountQuery({
-  days,
-  path,
-}: {
-  readonly days: number;
-  readonly path?: string;
-}): string {
-  const filters = [
-    "event = '$pageview'",
-    `timestamp >= now() - interval ${days} day`,
-    path ? `properties.$pathname = ${hogqlString(path)}` : null,
-  ].filter(Boolean);
-
-  return `select count() from events where ${filters.join(" and ")}`;
-}
-
-function eventCountQuery({
-  eventName,
-  days,
-}: {
-  readonly eventName: string;
-  readonly days: number;
-}): string {
-  return `select count() from events where event = ${hogqlString(
-    eventName,
-  )} and timestamp >= now() - interval ${days} day`;
-}
-
-function pageviewSeriesQuery({
-  days,
-  path,
-}: {
-  readonly days: number;
-  readonly path?: string;
-}): string {
-  const filters = [
-    "event = '$pageview'",
-    `timestamp >= now() - interval ${days} day`,
-    path ? `properties.$pathname = ${hogqlString(path)}` : null,
-  ].filter(Boolean);
-
-  return `select toDate(timestamp) as date, count() from events where ${filters.join(
-    " and ",
-  )} group by date order by date asc`;
-}
-
-function eventSeriesQuery({
-  eventName,
-  days,
-}: {
-  readonly eventName: string;
-  readonly days: number;
-}): string {
-  return `select toDate(timestamp) as date, count() from events where event = ${hogqlString(
-    eventName,
-  )} and timestamp >= now() - interval ${days} day group by date order by date asc`;
+/**
+ * Single HogQL query replacing 8 separate count + daily-series scans of
+ * `events` (7d/30d site pageviews, home pageviews, and book-session clicks).
+ */
+function dailyOverviewQuery(days: number): string {
+  const bookEvent = hogqlString(POSTHOG_EVENTS.PRICING_BOOK_SESSION_CLICK);
+  return [
+    "select",
+    "  toDate(timestamp) as date,",
+    "  countIf(event = '$pageview') as site_pv_30d,",
+    "  countIf(event = '$pageview' and properties.$pathname = '/') as home_pv_30d,",
+    `  countIf(event = ${bookEvent}) as book_30d,`,
+    "  countIf(event = '$pageview' and timestamp >= now() - interval 7 day) as site_pv_7d,",
+    "  countIf(event = '$pageview' and properties.$pathname = '/' and timestamp >= now() - interval 7 day) as home_pv_7d,",
+    `  countIf(event = ${bookEvent} and timestamp >= now() - interval 7 day) as book_7d`,
+    "from events",
+    `where timestamp >= now() - interval ${days} day`,
+    `  and event in ('$pageview', ${bookEvent})`,
+    "group by date",
+    "order by date asc",
+  ].join("\n");
 }
 
 function topPageviewPathsQuery({
@@ -218,10 +125,6 @@ function topPageviewPathsQuery({
   const pathExpr =
     "coalesce(nullIf(trim(toString(properties.$pathname)), ''), '(not set)')";
   return `select ${pathExpr} as path, count() as views from events where event = '$pageview' and timestamp >= now() - interval ${days} day group by ${pathExpr} order by views desc limit ${limit}`;
-}
-
-function numericResult(response: PostHogQueryResponse): number {
-  return numericValue(response.results?.[0]?.[0]);
 }
 
 function numericValue(value: unknown): number {
@@ -251,24 +154,6 @@ function recentDateKeys(days: number): string[] {
     date.setUTCDate(date.getUTCDate() - (days - index));
     return date.toISOString().slice(0, 10);
   });
-}
-
-function seriesResult(
-  response: PostHogQueryResponse,
-  days: number,
-): PostHogAnalyticsSeriesPoint[] {
-  const valuesByDate = new Map<string, number>();
-
-  for (const row of response.results ?? []) {
-    const key = dateKey(row[0]);
-    if (!key) continue;
-    valuesByDate.set(key, numericValue(row[1]));
-  }
-
-  return recentDateKeys(days).map((date) => ({
-    date,
-    value: valuesByDate.get(date) ?? 0,
-  }));
 }
 
 type PostHogHogQLQueryParams = {
@@ -303,19 +188,82 @@ async function runPostHogHogQLQuery<T>(
   return parseResult((await response.json()) as PostHogQueryResponse);
 }
 
-async function queryPostHogMetric(
-  params: PostHogHogQLQueryParams,
-): Promise<number> {
-  return runPostHogHogQLQuery(params, numericResult);
-}
+function parseDailyOverview(
+  response: PostHogQueryResponse,
+  days: number,
+): {
+  readonly metrics: readonly PostHogAnalyticsMetric[];
+  readonly chartSeries: readonly PostHogAnalyticsSeries[];
+} {
+  const sitePvByDate = new Map<string, number>();
+  const homePvByDate = new Map<string, number>();
+  const bookByDate = new Map<string, number>();
 
-async function queryPostHogSeries({
-  days,
-  ...params
-}: PostHogHogQLQueryParams & {
-  readonly days: number;
-}): Promise<PostHogAnalyticsSeriesPoint[]> {
-  return runPostHogHogQLQuery(params, (resp) => seriesResult(resp, days));
+  let sitePv30d = 0;
+  let book30d = 0;
+  let sitePv7d = 0;
+  let homePv7d = 0;
+  let book7d = 0;
+
+  for (const row of response.results ?? []) {
+    const key = dateKey(row[0]);
+    const daySitePv = numericValue(row[1]);
+    const dayHomePv = numericValue(row[2]);
+    const dayBook = numericValue(row[3]);
+
+    sitePv30d += daySitePv;
+    book30d += dayBook;
+    sitePv7d += numericValue(row[4]);
+    homePv7d += numericValue(row[5]);
+    book7d += numericValue(row[6]);
+
+    if (key) {
+      sitePvByDate.set(key, daySitePv);
+      homePvByDate.set(key, dayHomePv);
+      bookByDate.set(key, dayBook);
+    }
+  }
+
+  const dates = recentDateKeys(days);
+  const toSeries = (
+    byDate: ReadonlyMap<string, number>,
+  ): PostHogAnalyticsSeriesPoint[] =>
+    dates.map((date) => ({ date, value: byDate.get(date) ?? 0 }));
+
+  return {
+    metrics: [
+      { label: "Site pageviews", description: "Last 7 days", value: sitePv7d },
+      { label: "Site pageviews", description: "Last 30 days", value: sitePv30d },
+      { label: "Home pageviews", description: "Last 7 days", value: homePv7d },
+      {
+        label: "Pricing — Book session clicks",
+        description: "Last 7 days",
+        value: book7d,
+      },
+      {
+        label: "Pricing — Book session clicks",
+        description: "Last 30 days",
+        value: book30d,
+      },
+    ],
+    chartSeries: [
+      {
+        label: "Site pageviews",
+        description: "Last 30 days",
+        data: toSeries(sitePvByDate),
+      },
+      {
+        label: "Home pageviews",
+        description: "Last 30 days",
+        data: toSeries(homePvByDate),
+      },
+      {
+        label: "Pricing — Book session clicks",
+        description: "Last 30 days",
+        data: toSeries(bookByDate),
+      },
+    ],
+  };
 }
 
 function pathTrafficResult(
@@ -338,12 +286,6 @@ function pathTrafficResult(
   return rows;
 }
 
-async function queryPostHogPathTraffic(
-  params: PostHogHogQLQueryParams,
-): Promise<PostHogPathTrafficRow[]> {
-  return runPostHogHogQLQuery(params, pathTrafficResult);
-}
-
 async function loadPostHogAdminAnalytics(): Promise<PostHogAnalyticsState> {
   const apiKey = firstEnv("POSTHOG_API_KEY");
   const projectId = firstEnv("POSTHOG_PROJECT_ID");
@@ -358,55 +300,34 @@ async function loadPostHogAdminAnalytics(): Promise<PostHogAnalyticsState> {
   }
 
   try {
-    const valuesPromise = Promise.all(
-      ADMIN_ANALYTICS_QUERIES.map((metric) =>
-        queryPostHogMetric({
+    const [overview, pathTraffic] = await Promise.all([
+      runPostHogHogQLQuery(
+        {
           host,
           personalApiKey: apiKey,
           projectId,
-          query: metric.query,
-        }),
+          query: dailyOverviewQuery(LOOKBACK_DAYS),
+        },
+        (resp) => parseDailyOverview(resp, LOOKBACK_DAYS),
       ),
-    );
-    const seriesValuesPromise = Promise.all(
-      ADMIN_ANALYTICS_SERIES_QUERIES.map((series) =>
-        queryPostHogSeries({
+      runPostHogHogQLQuery(
+        {
           host,
           personalApiKey: apiKey,
           projectId,
-          query: series.query,
-          days: series.days,
-        }),
+          query: topPageviewPathsQuery({
+            days: LOOKBACK_DAYS,
+            limit: PATH_TRAFFIC_TOP_N,
+          }),
+        },
+        pathTrafficResult,
       ),
-    );
-    const pathTrafficPromise = queryPostHogPathTraffic({
-      host,
-      personalApiKey: apiKey,
-      projectId,
-      query: topPageviewPathsQuery({
-        days: PATH_TRAFFIC_LOOKBACK_DAYS,
-        limit: PATH_TRAFFIC_TOP_N,
-      }),
-    });
-
-    const [values, seriesValues, pathTraffic] = await Promise.all([
-      valuesPromise,
-      seriesValuesPromise,
-      pathTrafficPromise,
     ]);
 
     return {
       status: "ready",
-      metrics: ADMIN_ANALYTICS_QUERIES.map((metric, index) => ({
-        label: metric.label,
-        description: metric.description,
-        value: values[index] ?? 0,
-      })),
-      chartSeries: ADMIN_ANALYTICS_SERIES_QUERIES.map((series, index) => ({
-        label: series.label,
-        description: series.description,
-        data: seriesValues[index] ?? [],
-      })),
+      metrics: overview.metrics,
+      chartSeries: overview.chartSeries,
       pathTraffic,
     };
   } catch (error) {

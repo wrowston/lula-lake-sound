@@ -74,8 +74,10 @@ export function MotionReveal({
   const Tag = as as ElementType;
   const revealStyle: CSSProperties = {
     ...(isRule ? { transformOrigin: "left center" } : null),
-    ...(delay ? { animationDelay: `${delay}s` } : null),
-    ...(duration ? { animationDuration: `${duration}s` } : null),
+    ...(delay ? { transitionDelay: `${delay}s` } : null),
+    ...(duration
+      ? ({ "--reveal-duration": `${duration}s` } as CSSProperties)
+      : null),
     ...style,
   };
 

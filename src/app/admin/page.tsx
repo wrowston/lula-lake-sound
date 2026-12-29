@@ -1,6 +1,10 @@
+import { Suspense } from "react";
 import { AdminHeader } from "@/components/admin/admin-header";
 import { InquiriesDashboardPreview } from "@/components/admin/inquiries-dashboard-preview";
-import { PostHogAnalyticsSection } from "@/components/admin/posthog-analytics-section";
+import {
+  PostHogAnalyticsSection,
+  PostHogAnalyticsSkeleton,
+} from "@/components/admin/posthog-analytics-section";
 import {
   ADMIN_DASHBOARD_INNER_CLASS,
   ADMIN_PAGE_OUTER_CLASS,
@@ -23,7 +27,9 @@ export default async function DashboardPage() {
             </p>
           </div>
 
-          <PostHogAnalyticsSection />
+          <Suspense fallback={<PostHogAnalyticsSkeleton />}>
+            <PostHogAnalyticsSection />
+          </Suspense>
 
           <InquiriesDashboardPreview />
         </div>

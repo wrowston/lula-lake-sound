@@ -1,5 +1,6 @@
 "use client";
 
+import { triggerPublicCmsRevalidate } from "@/lib/revalidate-public-cms";
 import {
   Authenticated,
   Unauthenticated,
@@ -460,6 +461,7 @@ function PricingForm() {
       setBusy(null);
       if (ffOutcome !== undefined) {
         clearFFLocal();
+        triggerPublicCmsRevalidate();
         toast.success("Changes published.");
       }
     })();

@@ -1,5 +1,6 @@
 "use client";
 
+import { triggerPublicCmsRevalidate } from "@/lib/revalidate-public-cms";
 import {
   Authenticated,
   Unauthenticated,
@@ -172,7 +173,10 @@ function SettingsForm() {
         const flushed = await flushAutosave();
         if (!flushed) return;
       }
-      await runAction("Publishing…", publishOnce);
+      const outcome = await runAction("Publishing…", publishOnce);
+      if (outcome !== undefined) {
+        triggerPublicCmsRevalidate();
+      }
     })();
   }, [flushAutosave, hasLocalEdits, publish, runAction]);
 

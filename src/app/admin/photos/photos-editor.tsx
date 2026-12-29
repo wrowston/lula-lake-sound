@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { triggerPublicCmsRevalidate } from "@/lib/revalidate-public-cms";
 import {
   Authenticated,
   AuthLoading,
@@ -174,25 +175,84 @@ function canonicaliseCategories(
   );
 }
 
-async function readImageDimensions(
-  file: File,
-): Promise<{ width: number; height: number } | null> {
+const MAX_UPLOAD_DIMENSION = 2400;
+const OPTIMIZE_SIZE_THRESHOLD_BYTES = 1_500_000;
+
+/**
+ * Downscales oversized camera uploads (e.g. 24 MP / 18 MB raw JPEGs) on the
+ * client before storing them in Convex so `/_next/image` never has to decode
+ * multi-megapixel files on cold cache misses. Preserves original when already
+ * compact or if browser canvas encoding is unavailable.
+ */
+async function preparePhotoForUpload(file: File): Promise<{
+  readonly file: File;
+  readonly dimensions: { width: number; height: number } | null;
+}> {
   const objectUrl = URL.createObjectURL(file);
   try {
-    const dims = await new Promise<{ width: number; height: number } | null>(
-      (resolve) => {
-        const image = new window.Image();
-        image.onload = () => {
-          resolve({
-            width: image.naturalWidth,
-            height: image.naturalHeight,
-          });
-        };
-        image.onerror = () => resolve(null);
-        image.src = objectUrl;
-      },
+    const loaded = await new Promise<HTMLImageElement | null>((resolve) => {
+      const image = new window.Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => resolve(null);
+      image.src = objectUrl;
+    });
+    if (!loaded) {
+      return { file, dimensions: null };
+    }
+    const naturalWidth = loaded.naturalWidth;
+    const naturalHeight = loaded.naturalHeight;
+    const needsResize =
+      naturalWidth > MAX_UPLOAD_DIMENSION ||
+      naturalHeight > MAX_UPLOAD_DIMENSION;
+    const needsCompress = file.size > OPTIMIZE_SIZE_THRESHOLD_BYTES;
+
+    if (!needsResize && !needsCompress) {
+      return {
+        file,
+        dimensions: { width: naturalWidth, height: naturalHeight },
+      };
+    }
+
+    const scale = needsResize
+      ? Math.min(
+          MAX_UPLOAD_DIMENSION / naturalWidth,
+          MAX_UPLOAD_DIMENSION / naturalHeight,
+        )
+      : 1;
+    const targetWidth = Math.max(1, Math.round(naturalWidth * scale));
+    const targetHeight = Math.max(1, Math.round(naturalHeight * scale));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = targetWidth;
+    canvas.height = targetHeight;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      return {
+        file,
+        dimensions: { width: naturalWidth, height: naturalHeight },
+      };
+    }
+    ctx.drawImage(loaded, 0, 0, targetWidth, targetHeight);
+
+    const outputType = file.type === "image/png" ? "image/webp" : "image/webp";
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, outputType, 0.86),
     );
-    return dims;
+    if (!blob || blob.size >= file.size) {
+      return {
+        file,
+        dimensions: { width: naturalWidth, height: naturalHeight },
+      };
+    }
+    const optimizedName = file.name.replace(/\.[^.]+$/, "") + ".webp";
+    const optimizedFile = new File([blob], optimizedName, {
+      type: blob.type || outputType,
+      lastModified: file.lastModified,
+    });
+    return {
+      file: optimizedFile,
+      dimensions: { width: targetWidth, height: targetHeight },
+    };
   } finally {
     URL.revokeObjectURL(objectUrl);
   }
@@ -801,11 +861,13 @@ function PhotosEditorForm() {
           break;
         }
 
+        const prepared = await preparePhotoForUpload(file);
+
         let storageId: Id<"_storage"> | undefined;
         try {
           storageId = await uploadFileWithProgress(
             upload.uploadUrl,
-            file,
+            prepared.file,
             (fraction) => updateUploadEntry(entryId, { progress: fraction }),
           );
         } catch (error) {
@@ -819,7 +881,7 @@ function PhotosEditorForm() {
         }
 
         updateUploadEntry(entryId, { status: "saving", progress: 1 });
-        const dimensions = await readImageDimensions(file);
+        const dimensions = prepared.dimensions;
 
         const saved = await runAdminEffect(
           convexMutationEffect(() =>
@@ -1004,6 +1066,7 @@ function PhotosEditorForm() {
       convexMutationEffect(() => publishPhotos({})),
     );
     if (outcome !== undefined) {
+      triggerPublicCmsRevalidate();
       toast.success("Gallery published.");
     }
   }, [publishPhotos, runAction, savePendingEdits]);
