@@ -2,15 +2,10 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useConvex } from "convex/react";
 import { useCallback, useState } from "react";
 
 import { ScrollProgress } from "@/components/scroll-progress";
 import { cn } from "@/lib/utils";
-import {
-  prewarmPublicNavigation,
-  useRoutePrewarmIntent,
-} from "@/lib/route-prewarm";
 
 interface HeaderProps {
   readonly showPricing?: boolean;
@@ -62,19 +57,8 @@ function RouteNavLink({
   readonly onClick?: () => void;
   readonly children: React.ReactNode;
 }) {
-  const convex = useConvex();
-  const { handlers, intentRootRef } = useRoutePrewarmIntent(() => {
-    prewarmPublicNavigation(convex, href);
-  });
-
   return (
-    <Link
-      ref={intentRootRef}
-      href={href}
-      className={className}
-      onClick={onClick}
-      {...handlers}
-    >
+    <Link href={href} className={className} onClick={onClick}>
       {children}
     </Link>
   );
@@ -102,8 +86,11 @@ export function Header({
     if (!node) return;
 
     let ticking = false;
+    let lastProgress = -1;
     const updateScrollProgress = () => {
-      const progress = Math.min(window.scrollY / 140, 1);
+      const progress = Math.min(Math.max(window.scrollY / 140, 0), 1);
+      if (progress === lastProgress) return;
+      lastProgress = progress;
       node.style.setProperty("--header-bg-alpha", String(Math.min(0.9, progress * 0.9)));
       node.style.setProperty("--header-rule-opacity", String(progress));
     };
@@ -198,6 +185,7 @@ export function Header({
               alt=""
               width={1024}
               height={135}
+              sizes="(max-width: 768px) 260px, 300px"
               className="h-8 w-auto max-w-[min(100%,260px)] object-contain object-left md:h-9 md:max-w-[min(100%,300px)]"
             />
           </button>

@@ -1,5 +1,7 @@
 "use client";
 
+import { triggerPublicCmsRevalidate } from "@/lib/revalidate-public-cms";
+
 /**
  * About admin editor (INF-98).
  *
@@ -732,6 +734,7 @@ function AboutForm() {
       setBusy(null);
       if (ffOutcome !== undefined) {
         clearFFLocal();
+        triggerPublicCmsRevalidate();
         toast.success("Changes published.");
       }
     })();

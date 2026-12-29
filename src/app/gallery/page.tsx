@@ -1,32 +1,30 @@
-import { preloadQuery, preloadedQueryResult } from "convex/nextjs";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { cache } from "react";
-import { api } from "../../../convex/_generated/api";
-import { GalleryPageClient } from "./gallery-page-client";
-import { isGalleryPageEnabled } from "@/lib/site-settings";
-import { PublicConvexProvider } from "@/components/public-convex-provider";
+import { GalleryClient } from "./gallery-client";
+import {
+  getCachedMarketingFeatureFlags,
+  getCachedPublishedGalleryPhotos,
+  getCachedPublishedVideos,
+} from "@/lib/public-convex-server";
+import { PUBLIC_CONVEX_QUERY_FAILED } from "@/lib/public-convex-status";
+import {
+  DEFAULT_MARKETING_FEATURE_FLAGS,
+  isGalleryPageEnabled,
+} from "@/lib/site-settings";
+
+export const revalidate = 3600;
 
 /**
  * Public `/gallery` route (INF-47). When `cmsSections.photos.isEnabled` is
  * off (published), this route returns 404 — same pattern as `/recordings`.
  */
-
-const preloadPublishedGallery = cache(() =>
-  preloadQuery(api.public.getPublishedGalleryPhotos),
-);
-
-const preloadPublishedVideosForGallery = cache(() =>
-  preloadQuery(api.public.getPublishedVideos),
-);
-
-const preloadMarketingForGallery = cache(() =>
-  preloadQuery(api.public.getPublishedMarketingFeatureFlags),
-);
-
 export async function generateMetadata(): Promise<Metadata> {
-  const preloaded = await preloadMarketingForGallery();
-  const data = preloadedQueryResult(preloaded);
+  let data = DEFAULT_MARKETING_FEATURE_FLAGS;
+  try {
+    data = await getCachedMarketingFeatureFlags();
+  } catch {
+    return { title: "Gallery" };
+  }
   if (!isGalleryPageEnabled(data)) {
     return { title: "Gallery" };
   }
@@ -47,23 +45,25 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function GalleryPage() {
-  const [photosPreloaded, videosPreloaded, marketingPreloaded] =
-    await Promise.all([
-      preloadPublishedGallery(),
-      preloadPublishedVideosForGallery(),
-      preloadMarketingForGallery(),
-    ]);
-  const marketing = preloadedQueryResult(marketingPreloaded);
+  const [photos, videos, marketing] = await Promise.all([
+    getCachedPublishedGalleryPhotos(),
+    getCachedPublishedVideos(),
+    getCachedMarketingFeatureFlags().catch(() => DEFAULT_MARKETING_FEATURE_FLAGS),
+  ]);
+
   if (!isGalleryPageEnabled(marketing)) {
     notFound();
   }
+
   return (
-    <PublicConvexProvider>
-      <GalleryPageClient
-        photosPreloaded={photosPreloaded}
-        videosPreloaded={videosPreloaded}
-        marketingPreloaded={marketingPreloaded}
-      />
-    </PublicConvexProvider>
+    <GalleryClient
+      photos={photos === PUBLIC_CONVEX_QUERY_FAILED ? [] : photos}
+      videos={videos === PUBLIC_CONVEX_QUERY_FAILED ? undefined : videos}
+      marketing={marketing}
+      convexUnavailable={
+        photos === PUBLIC_CONVEX_QUERY_FAILED ||
+        videos === PUBLIC_CONVEX_QUERY_FAILED
+      }
+    />
   );
 }

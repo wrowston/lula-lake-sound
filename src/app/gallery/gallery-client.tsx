@@ -693,16 +693,20 @@ function ImageTile({
     );
   }
   return (
-    <Image
-      src={item.src}
-      alt={item.alt}
-      fill
-      sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 33vw"
-      className="object-cover transition-transform duration-700 group-hover:scale-[1.03]"
-      quality={75}
-      priority={priority}
-      loading={priority ? "eager" : "lazy"}
-    />
+      <Image
+        src={item.src}
+        alt={item.alt}
+        fill
+        sizes={
+          priority
+            ? "(max-width: 768px) 100vw, 50vw"
+            : "(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 25vw"
+        }
+        className="object-cover transition-transform duration-700 group-hover:scale-[1.03]"
+        quality={75}
+        priority={priority}
+        loading={priority ? "eager" : "lazy"}
+      />
   );
 }
 

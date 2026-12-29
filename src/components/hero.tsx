@@ -28,28 +28,27 @@ export function Hero({}: HeroProps = {}) {
     >
       <div className="absolute inset-0 z-0">
         {/*
-         * `unoptimized` keeps the served URL identical to the one preloaded
-         * from `app/page.tsx` via `ReactDOM.preload`, so the browser reuses
-         * those bytes instead of waiting on a fresh `/_next/image` request.
+         * Optimized via `next/image` (`priority` + `fetchPriority="high"`
+         * automatically emits the matching `<link rel="preload" imagesrcset>`).
          */}
-        <div className="parallax-soft absolute inset-0">
+        <div className="absolute inset-0">
           <Image
             src="/Textured Backgrounds/LLS_Texture_Emerald.optimized.jpg"
             alt=""
             fill
             sizes="100vw"
+            quality={75}
             className="object-cover object-center"
             priority
             fetchPriority="high"
-            unoptimized
           />
         </div>
         {/* Single, earthy wash — keeps type legible without flashy gradients. */}
         <div className="absolute inset-0 bg-washed-black/55" />
-        {/* Atmospheric Chladni pattern — drifts opposite the photo for depth. */}
+        {/* Atmospheric Chladni pattern — subdued opacity without blend-forced layer promotion. */}
         <div
           aria-hidden
-          className="parallax-soft absolute inset-0 bg-chladni-1 opacity-45 mix-blend-overlay"
+          className="absolute inset-0 bg-chladni-1 opacity-30"
         />
         {/* Vertical fade toward the next section so the seam lands softly. */}
         <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-washed-black" />
@@ -61,11 +60,11 @@ export function Hero({}: HeroProps = {}) {
             src="/Logos/Primary/LLS_Logo_Full_Ivory.png"
             alt="Lula Lake Sound"
             width={800}
-            height={260}
+            height={708}
+            sizes="(max-width: 768px) 78vw, 480px"
             className="h-auto max-w-[78%]"
             priority
             fetchPriority="high"
-            unoptimized
           />
         </div>
 

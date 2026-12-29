@@ -1,5 +1,7 @@
 "use client";
 
+import { triggerPublicCmsRevalidate } from "@/lib/revalidate-public-cms";
+
 /**
  * FAQ admin editor (INF-123).
  *
@@ -469,7 +471,10 @@ function FaqForm() {
         const flushed = await flushAutosave();
         if (!flushed) return;
       }
-      await runAction("Publishing…", publishOnce);
+      const outcome = await runAction("Publishing…", publishOnce);
+      if (outcome !== undefined) {
+        triggerPublicCmsRevalidate();
+      }
     })();
   }, [flushAutosave, hasLocalEdits, publish, runAction]);
 

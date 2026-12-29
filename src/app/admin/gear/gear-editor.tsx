@@ -1,5 +1,6 @@
 "use client";
 
+import { triggerPublicCmsRevalidate } from "@/lib/revalidate-public-cms";
 import {
   Authenticated,
   Unauthenticated,
@@ -512,6 +513,7 @@ function GearEditorForm() {
     void (async () => {
       const ok = await runAction("Publishing…", publishProgram);
       if (ok !== undefined) {
+        triggerPublicCmsRevalidate();
         toast.success("Gear published.");
       }
     })();

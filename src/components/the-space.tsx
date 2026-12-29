@@ -7,7 +7,7 @@ import posthog from "posthog-js";
 import { MotionReveal } from "@/components/motion-reveal";
 import { Button } from "@/components/ui/button";
 import { POSTHOG_EVENTS } from "@/lib/analytics-events";
-import { PUBLIC_CONVEX_QUERY_FAILED } from "@/lib/use-public-convex-query";
+import { PUBLIC_CONVEX_QUERY_FAILED } from "@/lib/public-convex-status";
 
 export type GalleryPhoto = {
   stableId: string;
@@ -71,6 +71,9 @@ function StudioGallery({
     | typeof PUBLIC_CONVEX_QUERY_FAILED;
 }) {
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [loadedIndices, setLoadedIndices] = useState<ReadonlySet<number>>(
+    () => new Set([0]),
+  );
 
   const isLoading = photos === undefined;
   const isError = photos === PUBLIC_CONVEX_QUERY_FAILED;
@@ -119,13 +122,29 @@ function StudioGallery({
   const safeIndex = Math.min(currentIndex, availablePhotos.length - 1);
   const currentPhoto = availablePhotos[safeIndex];
 
-  const goToImage = (index: number) => setCurrentIndex(index);
-  const goToPrevious = () =>
-    setCurrentIndex((prev) =>
-      prev === 0 ? availablePhotos.length - 1 : prev - 1,
-    );
-  const goToNext = () =>
-    setCurrentIndex((prev) => (prev + 1) % availablePhotos.length);
+  const markLoaded = (index: number) =>
+    setLoadedIndices((prev) => {
+      if (prev.has(index)) return prev;
+      const next = new Set(prev);
+      next.add(index);
+      return next;
+    });
+
+  const goToImage = (index: number) => {
+    markLoaded(index);
+    setCurrentIndex(index);
+  };
+  const goToPrevious = () => {
+    const nextIndex =
+      safeIndex === 0 ? availablePhotos.length - 1 : safeIndex - 1;
+    markLoaded(nextIndex);
+    setCurrentIndex(nextIndex);
+  };
+  const goToNext = () => {
+    const nextIndex = (safeIndex + 1) % availablePhotos.length;
+    markLoaded(nextIndex);
+    setCurrentIndex(nextIndex);
+  };
 
   return (
     <MotionReveal variant="rise-blur" duration={1.05}>
@@ -133,25 +152,29 @@ function StudioGallery({
         <div className="relative mx-auto w-full max-w-5xl">
           <div className="relative">
             <div className="relative flex h-[60vh] w-full items-center justify-center overflow-hidden md:h-[72vh]">
-              {availablePhotos.map((photo, index) =>
-                photo.url ? (
+              {availablePhotos.map((photo, index) => {
+                if (!photo.url) return null;
+                if (index !== safeIndex && !loadedIndices.has(index)) {
+                  return null;
+                }
+                return (
                   <Image
                     key={photo.stableId}
                     src={photo.url}
                     alt={galleryImageAlt(photo.alt)}
                     fill
-                    sizes="(max-width: 768px) 100vw, (max-width: 1200px) 90vw, 1200px"
+                    sizes="(max-width: 768px) 100vw, (max-width: 1200px) 90vw, 1024px"
                     className={`absolute inset-0 object-contain transition-opacity duration-1000 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                       index === safeIndex
                         ? "z-[2] opacity-100"
                         : "pointer-events-none z-[1] opacity-0"
                     }`}
-                    loading={index === 0 ? "eager" : "lazy"}
-                    quality={82}
+                    loading="lazy"
+                    quality={80}
                     aria-hidden={index !== safeIndex}
                   />
-                ) : null,
-              )}
+                );
+              })}
               {!currentPhoto.url ? (
                 <div className="absolute inset-0 z-[3] flex items-center justify-center bg-washed-black">
                   <div className="body-text-small text-ivory/50">
@@ -245,7 +268,7 @@ export function TheSpace({
        * guide pg 26: "Chladni 1.2 Overlayed on Washed Black Canvas." */}
       <div
         aria-hidden
-        className="parallax-soft absolute inset-0 bg-chladni-1-2"
+        className="absolute inset-0 bg-chladni-1-2"
       />
       {/* Cinematic seam into the forest-grounded EquipmentSpecs section. */}
       <div
@@ -261,6 +284,7 @@ export function TheSpace({
               alt=""
               width={200}
               height={200}
+              sizes="72px"
               aria-hidden
               className="mb-10 h-12 w-auto opacity-80 md:h-14"
             />

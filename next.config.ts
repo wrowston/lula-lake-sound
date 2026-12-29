@@ -40,6 +40,10 @@ const previewCacheHeaders = [
   { key: "Vercel-CDN-Cache-Control", value: PREVIEW_CACHE_CONTROL },
 ] as const;
 
+const staticMediaCacheHeaders = [
+  { key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=86400" },
+] as const;
+
 const nextConfig: NextConfig = {
   async rewrites() {
     return [
@@ -67,6 +71,22 @@ const nextConfig: NextConfig = {
       {
         source: "/preview/:path*",
         headers: [...previewCacheHeaders],
+      },
+      {
+        source: "/Textures/:path*",
+        headers: [...staticMediaCacheHeaders],
+      },
+      {
+        source: "/Chladni/:path*",
+        headers: [...staticMediaCacheHeaders],
+      },
+      {
+        source: "/Textured%20Backgrounds/:path*",
+        headers: [...staticMediaCacheHeaders],
+      },
+      {
+        source: "/Logos/:path*",
+        headers: [...staticMediaCacheHeaders],
       },
     ];
   },
@@ -101,7 +121,9 @@ const nextConfig: NextConfig = {
     ],
     // Cache optimized images for 31 days to reduce transformations and cache writes
     minimumCacheTTL: 2678400, // 31 days in seconds
-    formats: ["image/avif", "image/webp"],
+    // WebP encodes ~3-10x faster than AVIF on cold cache misses for high-res
+    // studio photography and avoids libaom CPU saturation / 500 timeouts.
+    formats: ["image/webp"],
     // Limit device sizes to common breakpoints only
     deviceSizes: [640, 750, 828, 1080, 1200, 1920],
     // Limit image sizes to reduce transformation variants

@@ -1,79 +1,74 @@
-import { preloadQuery, preloadedQueryResult } from "convex/nextjs";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { cache } from "react";
-import { api } from "../../../convex/_generated/api";
-import { AboutClient } from "./about-client";
-import { PublicConvexProvider } from "@/components/public-convex-provider";
+import { AboutLayout } from "./about-layout";
+import {
+  getCachedMarketingFeatureFlags,
+  getCachedPublishedAbout,
+} from "@/lib/public-convex-server";
+import {
+  DEFAULT_MARKETING_FEATURE_FLAGS,
+  isHomepagePricingSectionEnabled,
+} from "@/lib/site-settings";
 
-/** One preload per request for metadata + page (same render pass). */
-const preloadPublishedAbout = cache(() =>
-  preloadQuery(api.public.getPublishedAbout),
-);
-
-const preloadMarketingFeatureFlags = cache(() =>
-  preloadQuery(api.public.getPublishedMarketingFeatureFlags),
-);
+export const revalidate = 3600;
 
 /**
  * Public `/about` route (INF-46).
  *
  * Renders when `marketingFeatureFlags.aboutPage` is on; returns 404 otherwise.
  * Content is sourced from the Convex `about` section.
- *
- * `generateMetadata` and the page share cached preloads per request.
  */
-
 export async function generateMetadata(): Promise<Metadata> {
-  const [aboutPreloaded, flagsPreloaded] = await Promise.all([
-    preloadPublishedAbout(),
-    preloadMarketingFeatureFlags(),
-  ]);
-  const data = preloadedQueryResult(aboutPreloaded);
-  const flags = preloadedQueryResult(flagsPreloaded);
-  if (!flags.aboutPage) {
-    return { title: "About" };
-  }
-  const title =
-    data.seoTitle && data.seoTitle.trim().length > 0
-      ? data.seoTitle
-      : `${data.heroTitle} — Lula Lake Sound`;
-  const description =
-    data.seoDescription && data.seoDescription.trim().length > 0
-      ? data.seoDescription
-      : (data.heroSubtitle ??
-        "Learn about Lula Lake Sound — a creative recording and production studio on Lookout Mountain.");
-  return {
-    title,
-    description,
-    alternates: { canonical: "/about" },
-    openGraph: {
+  try {
+    const [data, flags] = await Promise.all([
+      getCachedPublishedAbout(),
+      getCachedMarketingFeatureFlags(),
+    ]);
+    if (!flags.aboutPage) {
+      return { title: "About" };
+    }
+    const title =
+      data.seoTitle && data.seoTitle.trim().length > 0
+        ? data.seoTitle
+        : `${data.heroTitle} — Lula Lake Sound`;
+    const description =
+      data.seoDescription && data.seoDescription.trim().length > 0
+        ? data.seoDescription
+        : (data.heroSubtitle ??
+          "Learn about Lula Lake Sound — a creative recording and production studio on Lookout Mountain.");
+    return {
       title,
       description,
-      type: "website",
-      url: "/about",
-      siteName: "Lula Lake Sound",
-    },
-  };
+      alternates: { canonical: "/about" },
+      openGraph: {
+        title,
+        description,
+        type: "website",
+        url: "/about",
+        siteName: "Lula Lake Sound",
+      },
+    };
+  } catch {
+    return { title: "About" };
+  }
 }
 
 export default async function AboutPage() {
-  const [aboutPreloaded, flagsPreloaded] = await Promise.all([
-    preloadPublishedAbout(),
-    preloadMarketingFeatureFlags(),
+  const [aboutResult, flags] = await Promise.all([
+    getCachedPublishedAbout().catch(() => null),
+    getCachedMarketingFeatureFlags().catch(() => DEFAULT_MARKETING_FEATURE_FLAGS),
   ]);
 
-  const flags = preloadedQueryResult(flagsPreloaded);
   if (!flags.aboutPage) {
     notFound();
   }
 
   return (
-    <PublicConvexProvider>
-      <AboutClient
-        aboutPreloaded={aboutPreloaded}
-        marketingPreloaded={flagsPreloaded}
-      />
-    </PublicConvexProvider>
+    <AboutLayout
+      data={aboutResult ?? undefined}
+      showPricing={isHomepagePricingSectionEnabled(flags)}
+      marketing={flags}
+      convexUnavailable={aboutResult === null}
+    />
   );
 }

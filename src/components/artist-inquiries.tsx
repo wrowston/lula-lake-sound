@@ -1,9 +1,26 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Image from "next/image";
 
-import { ContactInquiryForm } from "@/components/contact-inquiry-form";
 import { MotionReveal } from "@/components/motion-reveal";
+
+const ContactInquiryForm = dynamic(
+  () =>
+    import("@/components/contact-inquiry-form").then(
+      (mod) => mod.ContactInquiryForm,
+    ),
+  {
+    loading: () => (
+      <div className="space-y-8" aria-busy="true" aria-label="Loading contact form">
+        <div className="h-12 animate-pulse rounded bg-warm-white/5" />
+        <div className="h-12 animate-pulse rounded bg-warm-white/5" />
+        <div className="h-12 animate-pulse rounded bg-warm-white/5" />
+        <div className="h-32 animate-pulse rounded bg-warm-white/5" />
+      </div>
+    ),
+  },
+);
 
 export function ArtistInquiries() {
   return (
@@ -11,7 +28,7 @@ export function ArtistInquiries() {
       id="artist-inquiries"
       className="relative overflow-hidden bg-charcoal px-6 py-28 md:py-40"
     >
-      <div className="parallax-soft absolute inset-0 bg-texture-ink-wash opacity-25" />
+      <div className="absolute inset-0 bg-texture-ink-wash opacity-25" />
 
       <div className="relative z-10 mx-auto max-w-3xl">
         <div className="mb-20 text-center">
@@ -25,6 +42,7 @@ export function ArtistInquiries() {
                 alt="Lula Lake Sound"
                 width={600}
                 height={720}
+                sizes="160px"
                 className="mx-auto h-32 w-auto object-contain opacity-90 md:h-40"
               />
             </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { triggerPublicCmsRevalidate } from "@/lib/revalidate-public-cms";
 import {
   Authenticated,
   AuthLoading,
@@ -532,6 +533,7 @@ function VideosEditorForm() {
       convexMutationEffect(() => publishVideos({})),
     );
     if (outcome !== undefined) {
+      triggerPublicCmsRevalidate();
       toast.success("Videos published.");
     }
   }, [publishVideos, runAction, savePendingEdits]);

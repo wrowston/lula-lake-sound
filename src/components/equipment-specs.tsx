@@ -12,7 +12,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { PublicSectionNotice } from "@/components/public-section-notice";
-import { PUBLIC_CONVEX_QUERY_FAILED } from "@/lib/use-public-convex-query";
+import { PUBLIC_CONVEX_QUERY_FAILED } from "@/lib/public-convex-status";
 import { cn } from "@/lib/utils";
 
 /**
@@ -71,6 +71,7 @@ function StickyAside() {
           alt=""
           width={200}
           height={200}
+          sizes="72px"
           aria-hidden
           className="h-12 w-auto opacity-80 md:h-14"
         />

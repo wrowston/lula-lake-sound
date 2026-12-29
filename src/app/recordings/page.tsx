@@ -1,29 +1,28 @@
-import { preloadQuery, preloadedQueryResult } from "convex/nextjs";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { cache } from "react";
-import { api } from "../../../convex/_generated/api";
-import { RecordingsPageClient } from "./recordings-page-client";
-import { PublicConvexProvider } from "@/components/public-convex-provider";
+import { RecordingsClient } from "./recordings-client";
+import { mapPublishedAudioToRecordings } from "./recordings-data";
+import {
+  getCachedMarketingFeatureFlags,
+  getCachedPublishedAudioTracks,
+} from "@/lib/public-convex-server";
+import { PUBLIC_CONVEX_QUERY_FAILED } from "@/lib/public-convex-status";
+import { DEFAULT_MARKETING_FEATURE_FLAGS } from "@/lib/site-settings";
 
-/** One preload per request for metadata + page (same render pass). */
-const preloadMarketingForRecordings = cache(() =>
-  preloadQuery(api.public.getPublishedMarketingFeatureFlags),
-);
-
-const preloadAudioForRecordings = cache(() =>
-  preloadQuery(api.public.getPublishedAudioTracks),
-);
+export const revalidate = 3600;
 
 /**
  * Public `/recordings` route (INF-48).
  *
  * Renders when `marketingFeatureFlags.recordingsPage` is on; 404 otherwise.
  */
-
 export async function generateMetadata(): Promise<Metadata> {
-  const preloaded = await preloadMarketingForRecordings();
-  const data = preloadedQueryResult(preloaded);
+  let data = DEFAULT_MARKETING_FEATURE_FLAGS;
+  try {
+    data = await getCachedMarketingFeatureFlags();
+  } catch {
+    return { title: "Recordings" };
+  }
   if (!data.recordingsPage) {
     return { title: "Recordings" };
   }
@@ -44,21 +43,25 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function RecordingsPage() {
-  const [preloaded, preloadedAudio] = await Promise.all([
-    preloadMarketingForRecordings(),
-    preloadAudioForRecordings(),
+  const [marketing, rawAudio] = await Promise.all([
+    getCachedMarketingFeatureFlags().catch(() => DEFAULT_MARKETING_FEATURE_FLAGS),
+    getCachedPublishedAudioTracks(),
   ]);
-  const data = preloadedQueryResult(preloaded);
-  if (!data.recordingsPage) {
+
+  if (!marketing.recordingsPage) {
     notFound();
   }
 
+  const recordings =
+    rawAudio === PUBLIC_CONVEX_QUERY_FAILED
+      ? []
+      : mapPublishedAudioToRecordings(rawAudio);
+
   return (
-    <PublicConvexProvider>
-      <RecordingsPageClient
-        preloadedAudio={preloadedAudio}
-        marketing={data}
-      />
-    </PublicConvexProvider>
+    <RecordingsClient
+      recordings={recordings}
+      marketing={marketing}
+      convexUnavailable={rawAudio === PUBLIC_CONVEX_QUERY_FAILED}
+    />
   );
 }

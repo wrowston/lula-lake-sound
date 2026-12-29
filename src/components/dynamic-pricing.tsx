@@ -9,7 +9,7 @@ import {
   isHomepagePricingSectionEnabled,
   previewHasActivePricingPackages,
 } from "@/lib/site-settings";
-import { PUBLIC_CONVEX_QUERY_FAILED } from "@/lib/use-public-convex-query";
+import { PUBLIC_CONVEX_QUERY_FAILED } from "@/lib/public-convex-status";
 
 interface MarketingPricingSectionProps {
   /**
